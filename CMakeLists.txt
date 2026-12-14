@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.22)
 # Estuvo en 1.0.0 mientras los releases iban por 2.2.0, así que el número que el plugin creía tener
 # estaba tres versiones atrasado — inservible para decidir si hay que actualizar. El workflow de
 # release ahora compara ambos y falla si difieren, para que no vuelva a separarse en silencio.
-project(obs-praisehim VERSION 5.0.0 LANGUAGES CXX)
+project(obs-praisehim VERSION 5.0.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -15,16 +15,19 @@ include(FetchContent)
 
 FetchContent_Declare(nlohmann_json
     GIT_REPOSITORY https://github.com/nlohmann/json.git
-    GIT_TAG        v3.11.3
+    GIT_TAG        v3.12.0
     GIT_SHALLOW    TRUE
 )
 set(JSON_BuildTests OFF CACHE INTERNAL "")
 set(JSON_Install    OFF CACHE INTERNAL "")
 
+# stb no publica tags: se fija un commit, el de stb_image v2.34 (2026-11-19). Con `master`, cada
+# release compilaba lo que hubiera ese día —sin saber qué versión salía ni poder repetirla—, y
+# stb_image es lo que decodifica las imágenes que baja el plugin (#200). Para subirla: el último
+# commit que toca stb_image.h y su versión, en el encabezado del archivo.
 FetchContent_Declare(stb
     GIT_REPOSITORY https://github.com/nothings/stb.git
-    GIT_TAG        master
-    GIT_SHALLOW    TRUE
+    GIT_TAG        1da9ade1e66195252114f5da497f244704a6c58d  # stb_image v2.34
 )
 
 FetchContent_MakeAvailable(nlohmann_json stb)
@@ -76,6 +79,9 @@ target_link_libraries(obs-praisehim PRIVATE
 # "Conectar cuenta" escucha en 127.0.0.1 con sockets del sistema (account-connect.cpp).
 if(WIN32)
     target_link_libraries(obs-praisehim PRIVATE ws2_32)
+    # Los headers de OBS 30.2 incluyen <windows.h>, y sus macros `min`/`max` rompen
+    # `std::min`/`std::max` (C2589). Los de OBS 32 no lo hacían, por eso apareció al bajar a 30.2 (#200).
+    target_compile_definitions(obs-praisehim PRIVATE NOMINMAX)
 endif()
 
 # ── Locale ────────────────────────────────────────────────────

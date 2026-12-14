@@ -12,9 +12,11 @@ Los binarios de cada versión están en los [Releases](https://github.com/joriri
 
 ## Requisitos
 
-- OBS Studio 29+
+- OBS Studio 30.2 o posterior
 - CMake 3.22+
 - Qt 6.x (misma versión que usa tu OBS)
+
+El plugin publicado se compila contra OBS 30.2 a propósito. Desde OBS 32, OBS rechaza un plugin compilado contra una versión más nueva que la suya, así que la versión de compilación es el OBS mínimo que necesita quien lo instala. Si lo compilás vos contra la OBS que tenés instalada, ese binario solo carga en esa versión o en una posterior.
 - libcurl
 - Compilador con C++17
 

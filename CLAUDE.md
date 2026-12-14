@@ -10,7 +10,28 @@ El plugin es **GPL-2.0-or-later** (enlaza libobs) y su código se publica, junto
 C++17 · Qt6 (QPainter, QImage, QFont) · libobs · libcurl · nlohmann/json · stb_image
 
 ## Requisitos
-OBS Studio 29+ · CMake 3.22+ · Qt 6.x (misma versión que usa tu OBS) · libcurl · compilador C++17.
+OBS Studio 30.2+ · CMake 3.22+ · Qt 6.x (misma versión que usa tu OBS) · libcurl · compilador C++17.
+
+## Contra qué OBS se compila (#200)
+
+⚠️ **`OBS_VERSION` del workflow es el OBS más viejo que soportamos, no el último**: hoy 30.2.3 en
+Linux y en Windows. Desde OBS 32, OBS **rechaza un plugin compilado contra un libobs de major.minor
+más nuevo** que el suyo (`libobs/obs-module.c`, «compiled with newer libobs» en el log). Así que
+subirla le sube el piso a la iglesia, como el Chrome 92 de la app. El 5.0.0, compilado en Windows contra
+32.1.2, no cargaba en OBS 32.0. Tampoco protege de nada: el plugin corre con el OBS, el Qt y el libcurl
+que la iglesia tenga instalados. Se sube solo si hace falta una API nueva, y es una decisión.
+- Los dos builds verifican que los headers sean de `OBS_VERSION` (`scripts/verificar-version-libobs.sh`):
+  en Linux salen del PPA, que da la última OBS de la distribución del runner, y cambiar de runner los
+  cambiaría sin avisar. El PPA de jammy (`ubuntu-22.04`) quedó en 30.2.
+- En Windows, `QT_VERSION` es el Qt de esa OBS (6.6.3 para 30.2, de `obs-deps`): uno más nuevo podría
+  pedirle a su Qt algo que no tiene.
+- Para probar en local contra la OBS instalada (33 en la máquina de desarrollo) no hay problema: ese
+  binario solo carga de ahí en adelante.
+
+Lo que el plugin **sí lleva adentro** son `stb_image` y nlohmann/json, y van fijos en `CMakeLists.txt`.
+`stb` no tiene tags: se fija el commit, y al subirlo se anota su versión. `stb_image` es lo único que
+procesa datos de afuera (las imágenes que baja), así que se compila solo con JPEG, PNG y GIF
+(`stb_image_impl.cpp`), lo que sirve PraiseHim; sus CVE caen casi todos en los otros formatos o en GIF.
 
 ## Compilar e instalar
 
@@ -123,7 +144,7 @@ del servidor» y su token.
 - Render text mode: **caja de texto de tamaño fijo** (`box_w_pct`/`box_h_pct`, % del lienzo, centrada horizontalmente y posicionada por `y_center`); el texto se achica hasta entrar en la caja si desbordaría. En canciones los saltos de línea se colapsan a espacio (`qtext.replace('\n', ' ')`) y el texto fluye; en biblia se respetan. Fondo sólido con opacidad propia (ver abajo) + resaltado por línea + texto con outline opcional + cita (la cita respeta outline y resaltado).
 - **El wrap se hace a mano con `QTextLayout`, no con `drawText(rect, flags)`**: hace falta la geometría de cada línea para pintarle el resaltado detrás, y `drawText` no la expone. `wrap_text()` arma un layout por párrafo (QTextLayout no corta en `\n`) y devuelve la altura total; el mismo layout que se midió en el auto-ajuste es el que se dibuja (`draw_wrapped`), así resaltado y texto no pueden desalinearse. El outline redibuja ese layout desplazado, igual que antes.
 - **Resaltado de línea** (`highlight_color` + `highlight_opacity`, sección Tipografía): rectángulo redondeado por línea usando `QTextLine::naturalTextRect()` — el ancho sigue a la letra, no a la caja. Opacidad `0` (el default) = no se dibuja nada, así que las escenas existentes no cambian. Es configuración **local del plugin**, igual que el resto de la tipografía: los campos `highlightColor`/`highlightOpacity` que PraiseHim manda por SSE son para las pantallas web y el plugin los ignora.
-- Render multimedia: `stb_image` decodifica JPEG descargado con libcurl → letterbox negro
+- Render multimedia: `stb_image` decodifica la imagen (JPEG, PNG o GIF) descargada con libcurl → letterbox negro
 
 ### JSON null safety
 `j.value("field", default)` de nlohmann lanza `type_error` si el campo existe pero es null.
@@ -167,6 +188,5 @@ Detalles que no se leen de la tabla:
 - El SSE entrega **todos** los estados, incluidos los `logo == true`. Antes el backend los filtraba y el plugin no se enteraba de que el presentador había mandado el logo (ver `docs/ultimo-estado-presentacion.md`).
 
 ## GitHub Actions
-- Workflow en `.github/workflows/release.yml`
-- Trigger: `git tag v1.0.0 && git push origin v1.0.0`
-- Produce ZIPs para Linux, Windows y macOS en GitHub Releases
+- Workflow en `.github/workflows/release-obs.yml`; se dispara con el tag `obs-vX.Y.Z` (y a mano, sin publicar).
+- Produce los ZIP de Linux y Windows y los publica, con el código, en el repo público (ver arriba).
